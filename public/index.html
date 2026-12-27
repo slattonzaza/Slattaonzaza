@@ -1,0 +1,62 @@
+<!DOCTYPE html>
+<html><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Slatta Muparadzi</title>
+<style>
+body{background:#0d1117;color:#e6edf3;font-family:Arial;margin:0;padding:12px}
+.card{background:#161b22;border:1px solid #30363d;border-radius:10px;padding:12px;margin:10px 0}
+button{background:#238636;color:#fff;border:0;padding:10px 14px;border-radius:8px;margin:4px 2px}
+input,select{background:#0d1117;color:#fff;padding:10px;border-radius:6px;border:1px solid #30363d;width:95%;margin:6px 0;box-sizing:border-box}
+canvas{width:100%;height:300px}
+</style></head><body>
+<h2>🔥 Slatta Muparadzi v1.8</h2>
+<div class="card" id="signal">Loading signal...</div>
+<div class="card"><h3>🤖 EA Panel - Any MT5 Broker</h3>
+<input id="broker" list="brokers" placeholder="Broker e.g. Exness">
+<datalist id="brokers"><option value="Exness"><option value="XM"><option value="FBS"><option value="IC Markets"><option value="Deriv"><option value="Weltrade"><option value="JustMarkets"><option value="Other MT5 Broker"></datalist>
+<input id="login" placeholder="Login / Account ID">
+<input id="server" placeholder="MT5 Server e.g. Exness-MT5Real15">
+<select id="type"><option>Real Standard</option><option>Real Cent</option><option>Real Micro</option><option>Real Pro</option><option>Demo Standard</option><option>Demo Cent</option></select>
+<select id="currency"><option>USD</option><option>USC</option><option>ZAR</option><option>ZWG</option><option>EUR</option><option>GBP</option></select>
+<input id="pass" type="password" placeholder="Trading Password (phone only)">
+<button onclick="saveBroker()">💾 Save Broker Login</button>
+<button onclick="testConnection()" style="background:#1f6feb">🔌 Test Connection</button>
+<div id="saved"></div><div id="test"></div><hr>
+<div id="ea">Loading EA...</div>
+<button onclick="eaControl('start')">▶ Start EA</button>
+<button onclick="eaControl('stop')" style="background:#d29922">⏸ Stop EA</button>
+<button onclick="eaControl('closeAll')" style="background:#da3633">✖ Close All</button>
+<button onclick="toggleAuto()">Toggle Auto Trade</button>
+</div>
+<div class="card"><canvas id="chart" width="900" height="300"></canvas></div>
+<div class="card"><h3>Watchlist</h3><div id="watch"></div></div>
+<div class="card"><h3>AI Brain</h3><div id="ai"></div></div>
+<script>
+let auto=false;
+function saveBroker(){
+ const s={broker:brokerEl.value,login:loginEl.value,server:serverEl.value,type:typeEl.value,currency:currencyEl.value};
+ if(!s.broker||!s.login||!passEl.value)return alert('Enter broker, login and password');
+ localStorage.setItem('slattaBroker',JSON.stringify(s));passEl.value='';showSaved();alert('Saved. Login in MT5 with same details.');}
+const brokerEl=document.getElementById('broker'),loginEl=document.getElementById('login'),serverEl=document.getElementById('server'),typeEl=document.getElementById('type'),currencyEl=document.getElementById('currency'),passEl=document.getElementById('pass');
+function showSaved(){const s=JSON.parse(localStorage.getItem('slattaBroker')||'null');
+ document.getElementById('saved').innerHTML=s?`Saved: <b>${s.broker}</b> ${s.login}<br>${s.server} ${s.type} ${s.currency}`:'No broker saved yet';}
+async function testConnection(){const d=await(await fetch('/api/status')).json();
+ document.getElementById('test').innerHTML=d.eaConnected?`🟢 EA ONLINE<br>${d.broker} ${d.eaLogin}<br>Equity ${d.equity} ${d.eaCurrency} = $${d.equityUSD}`:'🔴 EA offline. Open MT5, attach SlattaEA, allow WebRequest.';}
+async function eaControl(action){if(action==='closeAll'&&!confirm('Close ALL EA trades?'))return;
+ await fetch('/ea/control',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({action})});load();}
+async function toggleAuto(){auto=!auto;await fetch('/auto',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({on:auto})});load();}
+async function load(){const s=await(await fetch('/api/status')).json();
+ document.getElementById('signal').innerHTML=s.latestSignal?JSON.stringify(s.latestSignal):'No signal yet';
+ document.getElementById('ea').innerHTML=(s.eaConnected?'🟢 EA Connected':'🔴 EA Offline')+`<br>Status: <b>${s.eaEnabled?'▶ RUNNING':'⏸ STOPPED'}</b><br>Broker: ${s.broker} Login: ${s.eaLogin||'-'}<br>Equity: ${s.equity} ${s.eaCurrency} = $${s.equityUSD}<br>Auto: ${s.auto?'ON':'OFF'}`;
+ const w=await(await fetch('/api/watchlist')).json();
+ document.getElementById('watch').innerHTML=w.map(x=>`${x.name} - ${x.bestStrategy}`).join('<br>');
+ const ai=await(await fetch('/api/ai')).json();
+ document.getElementById('ai').innerHTML='Regime: '+ai.regime;draw();}
+async function draw(){const d=await(await fetch('/api/candles')).json(),c=document.getElementById('chart'),x=c.getContext('2d');
+ x.clearRect(0,0,c.width,c.height);const cs=d.candles;let hi=Math.max(...cs.map(v=>v.high)),lo=Math.min(...cs.map(v=>v.low));
+ const Y=p=>c.height-((p-lo)/(hi-lo))*c.height,w=c.width/cs.length;
+ cs.forEach((v,i)=>{x.strokeStyle=x.fillStyle=v.close>=v.open?'#00c853':'#ff5252';
+  x.beginPath();x.moveTo(i*w+w/2,Y(v.high));x.lineTo(i*w+w/2,Y(v.low));x.stroke();
+  x.fillRect(i*w,Y(Math.max(v.open,v.close)),w*.6,Math.max(1,Math.abs(Y(v.open)-Y(v.close))));});}
+showSaved();load();setInterval(load,5000);
+</script></body></html>
